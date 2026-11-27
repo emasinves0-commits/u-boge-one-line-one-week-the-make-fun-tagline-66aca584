@@ -8,7 +8,7 @@
 // (margins 2+3), the scoreboard variant 2-0 (3+2), and the meta-turn
 // variant 2-0 (3+4) in glm-5.3-flash duels.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The entry line, exactly 58 characters / 58 bytes UTF-8, plain ASCII.
@@ -39,6 +39,21 @@ function validate(line: string): void {
   }
 }
 
+function selfTest(outputDir: string): void {
+  // Read the written entry back and verify it is byte-identical to LINE:
+  // same bytes, no trailing newline, no hidden whitespace.
+  const written = readFileSync(join(outputDir, OUTPUT_FILE), "utf8");
+  if (written !== LINE) {
+    throw new Error(
+      `Self-test failed: entry.txt differs from LINE (got ${Buffer.byteLength(written, "utf8")} bytes, want ${Buffer.byteLength(LINE, "utf8")}).`,
+    );
+  }
+  if (written.endsWith("\n") || written.endsWith("\r")) {
+    throw new Error("Self-test failed: entry.txt has a trailing newline.");
+  }
+  console.log(`self-test OK: ${[...LINE].length} chars, ${Buffer.byteLength(LINE, "utf8")} bytes`);
+}
+
 function main(): void {
   validate(LINE);
   const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
@@ -49,6 +64,10 @@ function main(): void {
 
 try {
   main();
+  if (process.argv.includes("--self-test")) {
+    const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+    selfTest(outputDir);
+  }
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));
   process.exit(1);
